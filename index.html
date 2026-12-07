@@ -1,0 +1,218 @@
+<!DOCTYPE html>
+<html>
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<meta name="referrer" content="no-referrer">
+<title>Акки</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+:root{--bg:#f2f3f5;--card:#fff;--text:#16181d;--muted:#6b7280;--line:#e4e6ea;--accent:#2f6fed;
+--red:#e5484d;--amber:#e09400;--green:#30a46c;--blue:#3e63dd;--violet:#8e4ec6;--gray:#9aa0a6}
+@media (prefers-color-scheme:dark){:root{--bg:#0f1012;--card:#1b1c20;--text:#eceef0;--muted:#9ba1a6;--line:#2c2e33}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+body{margin:0;font:15px/1.35 -apple-system,system-ui,"Segoe UI",Roboto,sans-serif;background:var(--bg);color:var(--text)}
+header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 12px 8px}
+.top{display:flex;align-items:center;gap:8px}
+h1{font-size:20px;margin:0;flex:1}
+.icon{border:0;background:var(--card);color:var(--text);border-radius:10px;width:40px;height:40px;font-size:18px}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:6px;margin:10px 0}
+.tile{background:var(--card);border-radius:12px;padding:8px 2px;text-align:center;border:2px solid transparent;cursor:pointer;user-select:none}
+.tile b{display:block;font-size:20px}
+.tile span{font-size:11px;color:var(--muted)}
+.tile.on{border-color:var(--accent)}
+.tile.hot b{color:var(--red)}
+input{width:100%;padding:10px 12px;border-radius:12px;border:1px solid var(--line);background:var(--card);color:var(--text);font-size:16px;outline:none}
+main{padding:0 12px 40px}
+.empty{color:var(--muted);text-align:center;padding:40px 0}
+.card{background:var(--card);border-radius:14px;padding:12px;margin:8px 0;display:flex;gap:12px;align-items:center;border-left:5px solid var(--gray);cursor:pointer}
+.num{min-width:56px;text-align:center}
+.num b{font-size:22px;display:block}
+.num span{font-size:11px;color:var(--muted)}
+.body{flex:1;min-width:0}
+.row{display:flex;gap:8px;align-items:center;margin-bottom:5px}
+.pill{font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--line)}
+.steps{display:flex;gap:3px}
+.steps i{width:16px;height:5px;border-radius:3px;background:var(--line)}
+.steps i.done{background:var(--accent)}
+.steps i.cur{background:var(--accent);opacity:.45}
+.text{font-size:13px;color:var(--muted);overflow:hidden;text-overflow:ellipsis}
+.st-late,.st-order{border-left-color:var(--red)}
+.st-chat{border-left-color:var(--violet)}
+.st-picked{border-left-color:var(--amber)}
+.st-transit{border-left-color:var(--blue)}
+.st-wait{border-left-color:var(--green)}
+.st-listed{border-left-color:var(--gray)}
+.st-late .text,.st-order .text{color:var(--red)}
+.st-chat .text{color:var(--violet)}
+.sheet{position:fixed;inset:0;background:rgba(0,0,0,.45);display:flex;align-items:flex-end;z-index:20}
+.sheet.hidden{display:none}
+.panel{background:var(--card);width:100%;border-radius:18px 18px 0 0;padding:16px 16px 24px;max-height:85vh;overflow:auto}
+.panel h2{margin:0 0 4px;font-size:20px}
+.panel .text{margin-bottom:12px;font-size:14px}
+.btn{display:block;width:100%;border:0;border-radius:12px;padding:13px;font-size:16px;font-weight:600;margin:8px 0;background:var(--accent);color:#fff}
+.btn.sec{background:var(--line);color:var(--text)}
+.hist{margin-top:14px;font-size:13px;color:var(--muted)}
+.hist div{padding:5px 0;border-bottom:1px solid var(--line)}
+.toast{position:fixed;left:12px;right:12px;bottom:16px;background:#222;color:#fff;padding:12px 14px;border-radius:12px;font-size:14px;z-index:30;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.show{opacity:.95}
+.busy{opacity:.5;pointer-events:none}
+</style>
+</head>
+<body>
+<header>
+  <div class="top"><h1>Акки</h1><button class="icon" id="refresh" title="Оновити">↻</button></div>
+  <div class="tiles" id="tiles"></div>
+  <input id="q" type="search" inputmode="numeric" placeholder="Пошук: номер акка або №">
+</header>
+<main id="list"><div class="empty">Завантаження…</div></main>
+<div class="sheet hidden" id="sheet"><div class="panel" id="panel"></div></div>
+<div class="toast" id="toast"></div>
+<script>
+const API = 'https://script.google.com/macros/s/AKfycbwU8Uf6LTfyr2VlIXyzzMg9hvs_e-Gmz6hz7QnghVARuk_C30RUt3dqkjZbMbqF1W5myw/exec';
+const KEY = new URLSearchParams(location.search).get('k');
+const TG = window.Telegram && window.Telegram.WebApp;
+if (TG) {
+  TG.ready(); TG.expand();
+  const t = TG.themeParams || {}, r = document.documentElement.style;
+  if (t.secondary_bg_color) r.setProperty('--bg', t.secondary_bg_color);
+  if (t.bg_color) r.setProperty('--card', t.bg_color);
+  if (t.text_color) r.setProperty('--text', t.text_color);
+  if (t.hint_color) r.setProperty('--muted', t.hint_color);
+  if (t.button_color) r.setProperty('--accent', t.button_color);
+}
+function api(params) {
+  const q = Object.keys(params).map(k => k + '=' + encodeURIComponent(params[k])).join('&');
+  return fetch(API + '?k=' + encodeURIComponent(KEY) + '&' + q).then(r => r.json()).then(d => {
+    if (d && d.error) throw new Error(d.error);
+    return d;
+  });
+}
+const SHORT = ['', 'П1', 'П2', 'П3', 'Основа'];
+const ACT = ['late', 'order', 'chat', 'picked'];
+const TILES = [
+  { id: 'act', label: 'Діяти', f: a => ACT.indexOf(a.st) >= 0, hot: true },
+  { id: 'transit', label: 'Їдуть', f: a => a.st === 'transit' },
+  { id: 'wait', label: 'Чекають', f: a => a.st === 'wait' },
+  { id: 'main', label: 'Основи', f: a => a.step === 4 },
+  { id: 'all', label: 'Всі', f: () => true },
+];
+let data = null, filter = null, openN = null;
+
+function el(tag, cls, text) {
+  const e = document.createElement(tag);
+  if (cls) e.className = cls;
+  if (text !== undefined) e.textContent = text;
+  return e;
+}
+function busy(on) { document.body.classList.toggle('busy', on); }
+function toast(msg) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3500);
+}
+function fail(e) { busy(false); toast('Помилка: ' + (e && e.message ? e.message : e)); }
+
+function load() {
+  if (!KEY) { document.getElementById('list').innerHTML = '<div class="empty">🔒 Відкривай через бота</div>'; return; }
+  busy(true);
+  api({ api: 'data' }).then(d => { data = d; busy(false); render(); }).catch(fail);
+}
+function act(n, a) {
+  busy(true);
+  api({ api: 'act', n: n, a: a }).then(r => {
+    data = r.data; busy(false); toast(r.msg); render();
+    const acc = data.accs.find(x => x.n === n);
+    if (acc) openSheet(acc); else closeSheet();
+    if (TG && TG.HapticFeedback) TG.HapticFeedback.notificationOccurred('success');
+  }).catch(fail);
+}
+
+function render() {
+  if (!data) return;
+  const accs = data.accs;
+  if (!filter) filter = accs.some(TILES[0].f) ? 'act' : 'all';
+  const tiles = document.getElementById('tiles');
+  tiles.innerHTML = '';
+  TILES.forEach(t => {
+    const c = accs.filter(t.f).length;
+    const d = el('div', 'tile' + (filter === t.id ? ' on' : '') + (t.hot && c ? ' hot' : ''));
+    d.appendChild(el('b', '', String(c)));
+    d.appendChild(el('span', '', t.label));
+    d.onclick = () => { filter = t.id; document.getElementById('q').value = ''; render(); };
+    tiles.appendChild(d);
+  });
+
+  const q = document.getElementById('q').value.trim().replace('№', '');
+  let list;
+  if (q) {
+    list = accs.filter(a => String(a.n).indexOf(q) === 0 || String(a.no) === q);
+  } else {
+    const t = TILES.find(x => x.id === filter);
+    list = accs.filter(t.f);
+    if (filter === 'act') list.sort((x, y) => ACT.indexOf(x.st) - ACT.indexOf(y.st) || (x.when || 0) - (y.when || 0));
+    else if (filter === 'wait' || filter === 'transit') list.sort((x, y) => (x.when || 0) - (y.when || 0));
+    else list.sort((x, y) => x.no - y.no);
+  }
+
+  const box = document.getElementById('list');
+  box.innerHTML = '';
+  if (!list.length) {
+    box.appendChild(el('div', 'empty', q ? 'Нічого не знайдено' : (filter === 'act' ? 'Сьогодні нічого робити не треба 👌' : 'Тут поки порожньо')));
+    return;
+  }
+  list.forEach(a => {
+    const c = el('div', 'card st-' + a.st);
+    const num = el('div', 'num');
+    num.appendChild(el('b', '', String(a.n)));
+    num.appendChild(el('span', '', '№' + a.no));
+    const body = el('div', 'body');
+    const row = el('div', 'row');
+    row.appendChild(el('span', 'pill', SHORT[a.step]));
+    const steps = el('div', 'steps');
+    for (let i = 1; i <= 4; i++) steps.appendChild(el('i', i < a.step || a.phase === 'done' ? 'done' : (i === a.step ? 'cur' : '')));
+    row.appendChild(steps);
+    body.appendChild(row);
+    body.appendChild(el('div', 'text', a.text));
+    c.appendChild(num); c.appendChild(body);
+    c.onclick = () => openSheet(a);
+    box.appendChild(c);
+  });
+}
+
+function openSheet(a) {
+  openN = a.n;
+  const p = document.getElementById('panel');
+  p.innerHTML = '';
+  p.appendChild(el('h2', '', 'Акк ' + a.n + '  ·  №' + a.no));
+  p.appendChild(el('div', 'text', SHORT[a.step] + ' — ' + a.text));
+  const add = (label, action, sec) => {
+    const b = el('button', 'btn' + (sec ? ' sec' : ''), label);
+    b.onclick = () => act(a.n, action);
+    p.appendChild(b);
+  };
+  if (a.phase === 'order') add('🛒 Замовив ' + SHORT[a.step], 'order');
+  if (a.phase === 'transit') add('📦 Забрав ' + SHORT[a.step], 'pickup');
+  if (a.st === 'picked') add('📢 Накинув', 'listed');
+  if (a.st === 'chat') add('⏰ Пізніше (+15 днів)', 'later');
+  if (a.canUndo) add('↩️ Скасувати останню дію', 'undo', true);
+  const close = el('button', 'btn sec', 'Закрити');
+  close.onclick = closeSheet;
+  p.appendChild(close);
+  if (a.hist && a.hist.length) {
+    const h = el('div', 'hist');
+    h.appendChild(el('b', '', 'Історія'));
+    a.hist.forEach(x => h.appendChild(el('div', '', x)));
+    p.appendChild(h);
+  }
+  document.getElementById('sheet').classList.remove('hidden');
+}
+function closeSheet() { openN = null; document.getElementById('sheet').classList.add('hidden'); }
+
+document.getElementById('sheet').onclick = e => { if (e.target.id === 'sheet') closeSheet(); };
+document.getElementById('refresh').onclick = load;
+document.getElementById('q').oninput = render;
+load();
+</script>
+</body>
+</html>
