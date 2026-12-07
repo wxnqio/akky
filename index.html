@@ -111,7 +111,12 @@ function toast(msg) {
   t.textContent = msg; t.classList.add('show');
   clearTimeout(toast.t); toast.t = setTimeout(() => t.classList.remove('show'), 3500);
 }
-function fail(e) { busy(false); toast('Помилка: ' + (e && e.message ? e.message : e)); }
+function fail(e) {
+  busy(false);
+  const msg = 'Помилка: ' + (e && e.message ? e.message : e);
+  toast(msg);
+  if (!data) { const box = document.getElementById('list'); box.innerHTML = ''; box.appendChild(el('div', 'empty', '⚠️ ' + msg)); }
+}
 
 function load() {
   if (!KEY) { document.getElementById('list').innerHTML = '<div class="empty">🔒 Відкривай через бота</div>'; return; }
