@@ -99,7 +99,7 @@ function api(params) {
 }
 const SHORT = ['', 'П1', 'П2', 'П3', 'Основа'];
 const ACT = ['late', 'order', 'chat', 'picked'];
-const W = a => !a.result && !a.parked; // в роботі
+const W = a => !a.result && !a.parked && !a.verif; // в роботі (без відкладених, веріфу і результатів)
 const TILES = [
   { id: 'act', label: 'Діяти', f: a => W(a) && ACT.indexOf(a.st) >= 0, hot: true },
   { id: 'transit', label: 'Їдуть', f: a => W(a) && a.st === 'transit' },
