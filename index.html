@@ -16,7 +16,7 @@ header{position:sticky;top:0;z-index:5;background:var(--bg);padding:12px 12px 8p
 .top{display:flex;align-items:center;gap:8px}
 h1{font-size:20px;margin:0;flex:1}
 .icon{border:0;background:var(--card);color:var(--text);border-radius:10px;width:40px;height:40px;font-size:18px}
-.tiles{display:grid;grid-template-columns:repeat(6,1fr);gap:5px;margin:10px 0}
+.tiles{display:grid;grid-template-columns:repeat(5,1fr);gap:5px;margin:10px 0}
 .tile{background:var(--card);border-radius:12px;padding:8px 2px;text-align:center;border:2px solid transparent;cursor:pointer;user-select:none}
 .tile b{display:block;font-size:20px}
 .tile span{font-size:10.5px;color:var(--muted);white-space:nowrap}
@@ -58,6 +58,13 @@ main{padding:0 12px 40px}
 .toast.show{opacity:.95}
 .busy{opacity:.5;pointer-events:none}
 .card.parked{opacity:.6}
+.card.res-ok{border-left-color:var(--green)}
+.card.res-fail{border-left-color:var(--red);opacity:.75}
+.card.res-ok .text,.card.res-fail .text{color:var(--muted)}
+.btnrow{display:flex;gap:8px}
+.btnrow .btn{flex:1}
+.btn.ok{background:var(--green)}
+.btn.bad{background:var(--red)}
 .card.parked .text{color:var(--muted)}
 </style>
 </head>
@@ -92,13 +99,17 @@ function api(params) {
 }
 const SHORT = ['', 'П1', 'П2', 'П3', 'Основа'];
 const ACT = ['late', 'order', 'chat', 'picked'];
+const W = a => !a.result && !a.parked; // в роботі
 const TILES = [
-  { id: 'act', label: 'Діяти', f: a => !a.parked && ACT.indexOf(a.st) >= 0, hot: true },
-  { id: 'transit', label: 'Їдуть', f: a => !a.parked && a.st === 'transit' },
-  { id: 'wait', label: 'Чекають', f: a => !a.parked && a.st === 'wait' },
-  { id: 'main', label: 'Основи', f: a => !a.parked && a.step === 4 },
-  { id: 'parked', label: '⏸ Потім', f: a => !!a.parked },
-  { id: 'all', label: 'Всі', f: () => true },
+  { id: 'act', label: 'Діяти', f: a => W(a) && ACT.indexOf(a.st) >= 0, hot: true },
+  { id: 'transit', label: 'Їдуть', f: a => W(a) && a.st === 'transit' },
+  { id: 'wait', label: 'Чекають', f: a => W(a) && a.st === 'wait' },
+  { id: 'main', label: 'Основи', f: a => W(a) && a.step === 4 },
+  { id: 'all', label: 'Всі', f: a => !a.result },
+  { id: 'parked', label: '⏸ Потім', f: a => !a.result && !!a.parked },
+  { id: 'verif', label: '🔎 Веріф', f: a => !a.result && !!a.verif },
+  { id: 'ok', label: '✅ Успішні', f: a => a.result === 'ok' },
+  { id: 'fail', label: '❌ Неусп.', f: a => a.result === 'fail' },
 ];
 let data = null, filter = null, openN = null;
 
@@ -166,23 +177,25 @@ function render() {
   const box = document.getElementById('list');
   box.innerHTML = '';
   if (!list.length) {
-    box.appendChild(el('div', 'empty', q ? 'Нічого не знайдено' : (filter === 'act' ? 'Сьогодні нічого робити не треба 👌' : (filter === 'parked' ? 'Відкладених акків нема' : 'Тут поки порожньо'))));
+    box.appendChild(el('div', 'empty', q ? 'Нічого не знайдено' : (filter === 'act' ? 'Сьогодні нічого робити не треба 👌' : (filter === 'parked' ? 'Відкладених акків нема' : (filter === 'verif' ? 'Акків з веріфом нема' : 'Тут поки порожньо')))));
     return;
   }
   list.forEach(a => {
-    const c = el('div', 'card st-' + a.st + (a.parked ? ' parked' : ''));
+    const c = el('div', 'card st-' + a.st + (a.parked ? ' parked' : '') + (a.result ? ' res-' + a.result : ''));
     const num = el('div', 'num');
     num.appendChild(el('b', '', String(a.n)));
     num.appendChild(el('span', '', '№' + a.no));
     const body = el('div', 'body');
     const row = el('div', 'row');
+    if (a.result) row.appendChild(el('span', 'pill', a.result === 'ok' ? '✅' : '❌'));
+    if (a.verif) row.appendChild(el('span', 'pill', '🔎'));
     if (a.parked) row.appendChild(el('span', 'pill', '⏸'));
     row.appendChild(el('span', 'pill', SHORT[a.step]));
     const steps = el('div', 'steps');
     for (let i = 1; i <= 4; i++) steps.appendChild(el('i', i < a.step || a.phase === 'done' ? 'done' : (i === a.step ? 'cur' : '')));
     row.appendChild(steps);
     body.appendChild(row);
-    body.appendChild(el('div', 'text', a.text));
+    body.appendChild(el('div', 'text', a.result ? (a.result === 'ok' ? 'Успішний' : 'Неуспішний') + (a.resultTs ? ' з ' + a.resultTs : '') : a.text));
     c.appendChild(num); c.appendChild(body);
     c.onclick = () => openSheet(a);
     box.appendChild(c);
@@ -194,18 +207,31 @@ function openSheet(a) {
   const p = document.getElementById('panel');
   p.innerHTML = '';
   p.appendChild(el('h2', '', 'Акк ' + a.n + '  ·  №' + a.no));
-  p.appendChild(el('div', 'text', (a.parked ? '⏸ Відкладено з ' + a.parked + ' · ' : '') + SHORT[a.step] + ' — ' + a.text));
+  const res = a.result ? (a.result === 'ok' ? '✅ Успішний' : '❌ Неуспішний') + (a.resultTs ? ' з ' + a.resultTs : '') + ' · ' : '';
+  p.appendChild(el('div', 'text', res + (a.verif ? '🔎 Веріф з ' + a.verif + ' · ' : '') + (a.parked ? '⏸ Відкладено з ' + a.parked + ' · ' : '') + SHORT[a.step] + ' — ' + a.text));
   const add = (label, action, sec) => {
     const b = el('button', 'btn' + (sec ? ' sec' : ''), label);
     b.onclick = () => act(a.n, action);
     p.appendChild(b);
   };
-  if (a.parked) add('▶️ Повернути в роботу', 'unpark');
-  if (a.phase === 'order') add('🛒 Замовив ' + SHORT[a.step], 'order', !!a.parked);
-  if (a.phase === 'transit') add('📦 Забрав ' + SHORT[a.step], 'pickup');
-  if (a.st === 'picked') add('📢 Накинув', 'listed');
-  if (a.st === 'chat') add('⏰ Пізніше (+15 днів)', 'later');
-  if (!a.parked) add('⏸ Відкласти на потім', 'park', true);
+  if (a.result) {
+    add('↩️ Повернути в роботу', 'unresult');
+  } else {
+    if (a.parked) add('▶️ Повернути в роботу', 'unpark');
+    if (a.phase === 'order') add('🛒 Замовив ' + SHORT[a.step], 'order', !!a.parked);
+    if (a.phase === 'transit') add('📦 Забрав ' + SHORT[a.step], 'pickup');
+    if (a.st === 'picked') add('📢 Накинув', 'listed');
+    if (a.st === 'chat') add('⏰ Пізніше (+15 днів)', 'later');
+    const r = el('div', 'btnrow');
+    [['✅ Успішний', 'ok', 'ok'], ['❌ Неуспішний', 'fail', 'bad']].forEach(x => {
+      const b = el('button', 'btn ' + x[2], x[0]);
+      b.onclick = () => act(a.n, x[1]);
+      r.appendChild(b);
+    });
+    p.appendChild(r);
+  }
+  add(a.verif ? '🔎 Зняти веріф' : '🔎 Веріф', a.verif ? 'unverif' : 'verif', true);
+  if (!a.parked && !a.result) add('⏸ Відкласти на потім', 'park', true);
   if (a.canUndo) add('↩️ Скасувати останню дію', 'undo', true);
   const close = el('button', 'btn sec', 'Закрити');
   close.onclick = closeSheet;
