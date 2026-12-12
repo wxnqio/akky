@@ -266,6 +266,15 @@ function openSheet(a) {
   } else {
     if (a.parked) add('▶️ Повернути в роботу', 'unpark');
     if (a.phase === 'order') add('🛒 Замовив ' + SHORT[a.step], 'order', !!a.parked);
+    if (a.phase === 'order') {
+      const r2 = el('div', 'btnrow');
+      [1, 2, 3].forEach(d => {
+        const b = el('button', 'btn sec', '⏰ +' + d + (d === 1 ? ' день' : ' дні'));
+        b.onclick = () => act(a.n, 'sn' + d);
+        r2.appendChild(b);
+      });
+      p.appendChild(r2);
+    }
     if (a.phase === 'transit') add('📦 Забрав ' + SHORT[a.step], 'pickup');
     if (a.st === 'picked') add('📢 Накинув', 'listed');
     if (a.st === 'chat') add('⏰ Пізніше (+15 днів)', 'later');
