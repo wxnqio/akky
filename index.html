@@ -65,6 +65,15 @@ main{padding:0 12px 40px}
 .btnrow .btn{flex:1}
 .btn.ok{background:var(--green)}
 .btn.bad{background:var(--red)}
+.stats{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.stat{background:var(--card);border-radius:14px;padding:12px}
+.stat b{display:block;font-size:24px}
+.stat span{font-size:12px;color:var(--muted)}
+.stat.wide{grid-column:1 / -1}
+.bar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
+.bar i{display:block;height:8px;border-radius:4px;background:var(--accent)}
+.bar em{font-style:normal;color:var(--muted);min-width:46px}
+.plan{font-size:13px;color:var(--accent);margin:-6px 0 12px}
 .card.parked .text{color:var(--muted)}
 </style>
 </head>
@@ -110,6 +119,7 @@ const TILES = [
   { id: 'verif', label: '🔎 Веріф', f: a => !a.result && !!a.verif },
   { id: 'ok', label: '✅ Успішні', f: a => a.result === 'ok' },
   { id: 'fail', label: '❌ Неусп.', f: a => a.result === 'fail' },
+  { id: 'stats', label: 'Стата', f: () => false },
 ];
 let data = null, filter = null, openN = null;
 
@@ -156,13 +166,14 @@ function render() {
   TILES.forEach(t => {
     const c = accs.filter(t.f).length;
     const d = el('div', 'tile' + (filter === t.id ? ' on' : '') + (t.hot && c ? ' hot' : ''));
-    d.appendChild(el('b', '', String(c)));
+    d.appendChild(el('b', '', t.id === 'stats' ? '📈' : String(c)));
     d.appendChild(el('span', '', t.label));
     d.onclick = () => { filter = t.id; document.getElementById('q').value = ''; render(); };
     tiles.appendChild(d);
   });
 
   const q = document.getElementById('q').value.trim().replace('№', '');
+  if (filter === 'stats' && !q) { renderStats(); return; }
   let list;
   if (q) {
     list = accs.filter(a => String(a.n).indexOf(q) === 0 || String(a.no) === q);
@@ -202,6 +213,41 @@ function render() {
   });
 }
 
+function renderStats() {
+  const s = data.stats || {};
+  const box = document.getElementById('list');
+  box.innerHTML = '';
+  const g = el('div', 'stats');
+  const card = (val, label, wide) => {
+    const c = el('div', 'stat' + (wide ? ' wide' : ''));
+    c.appendChild(el('b', '', val));
+    c.appendChild(el('span', '', label));
+    g.appendChild(c);
+    return c;
+  };
+  card(String(s.work || 0), 'акків у роботі');
+  card(s.rate === null || s.rate === undefined ? '—' : s.rate + '%', 'успішних (' + (s.ok || 0) + ' ✅ / ' + (s.fail || 0) + ' ❌)');
+  card(s.del === null || s.del === undefined ? '—' : '~' + s.del + ' дн', 'доставка в середньому' + (s.delN ? ' (' + s.delN + ' зам.)' : ''));
+  card(s.age === null || s.age === undefined ? '—' : s.age + ' дн', 'вік акка на основі');
+  card(String(s.o7 || 0), 'замовлень за 7 днів');
+  card(String(s.o30 || 0), 'замовлень за 30 днів');
+  const st = card('', 'по етапах', true);
+  st.removeChild(st.firstChild);
+  const max = Math.max(1, ...(s.stage || [0]));
+  ['П1', 'П2', 'П3', 'Основа'].forEach((name, i) => {
+    const n = (s.stage || [])[i] || 0;
+    const r = el('div', 'bar');
+    r.appendChild(el('em', '', name));
+    const bar = el('i');
+    bar.style.width = Math.max(4, Math.round(n / max * 70)) + '%';
+    r.appendChild(bar);
+    r.appendChild(el('span', '', String(n)));
+    st.insertBefore(r, st.lastChild);
+  });
+  if (s.verif || s.parked) card((s.verif || 0) + ' / ' + (s.parked || 0), '🔎 веріф / ⏸ відкладені', true);
+  box.appendChild(g);
+}
+
 function openSheet(a) {
   openN = a.n;
   const p = document.getElementById('panel');
@@ -209,6 +255,7 @@ function openSheet(a) {
   p.appendChild(el('h2', '', 'Акк ' + a.n + '  ·  №' + a.no));
   const res = a.result ? (a.result === 'ok' ? '✅ Успішний' : '❌ Неуспішний') + (a.resultTs ? ' з ' + a.resultTs : '') + ' · ' : '';
   p.appendChild(el('div', 'text', res + (a.verif ? '🔎 Веріф з ' + a.verif + ' · ' : '') + (a.parked ? '⏸ Відкладено з ' + a.parked + ' · ' : '') + SHORT[a.step] + ' — ' + a.text));
+  if (a.plan && !a.result) p.appendChild(el('div', 'plan', '🔮 План: ' + a.plan));
   const add = (label, action, sec) => {
     const b = el('button', 'btn' + (sec ? ' sec' : ''), label);
     b.onclick = () => act(a.n, action);
