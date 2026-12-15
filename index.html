@@ -213,7 +213,7 @@ function render() {
     row.appendChild(steps);
     body.appendChild(row);
     body.appendChild(el('div', 'text', a.result ? (a.result === 'ok' ? 'Успішний' : 'Неуспішний') + (a.resultTs ? ' з ' + a.resultTs : '') : a.text));
-    if (a.locker && !a.result) body.appendChild(el('div', 'lock', '📦 Готово до видачі' + (a.locker.by ? ' · до ' + a.locker.by : '') + (a.locker.code ? ' · 🔑 ' + a.locker.code : '')));
+    if (a.locker && !a.result) body.appendChild(el('div', 'lock', '📦 Готово до видачі' + (a.locker.by ? ' · до ' + a.locker.by : '') + (a.locker.price ? ' · 💶 ' + a.locker.price.split(' (')[0] : '') + (a.locker.code ? ' · 🔑 ' + a.locker.code : '')));
     c.appendChild(num); c.appendChild(body);
     c.onclick = () => openSheet(a);
     box.appendChild(c);
@@ -269,6 +269,7 @@ function openSheet(a) {
     if (a.locker.code) { const c = el('div', ''); c.appendChild(document.createTextNode('🔑 ')); c.appendChild(el('code', '', a.locker.code)); lb.appendChild(c); }
     if (a.locker.place) lb.appendChild(el('div', '', '📍 ' + a.locker.place));
     if (a.locker.email) { const e = el('div', ''); e.appendChild(document.createTextNode('📧 ')); e.appendChild(el('code', 'em', a.locker.email)); lb.appendChild(e); }
+    if (a.locker.price) lb.appendChild(el('div', '', '💶 ' + a.locker.price));
     p.appendChild(lb);
   }
   const add = (label, action, sec) => {
