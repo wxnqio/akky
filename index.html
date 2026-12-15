@@ -77,6 +77,7 @@ main{padding:0 12px 40px}
 .lock{font-size:13px;margin-top:4px;color:var(--green)}
 .lockbox{background:var(--card);border-radius:14px;padding:12px;margin:0 0 12px;font-size:14px;line-height:1.5}
 .lockbox code{font-size:17px;font-weight:600;user-select:all}
+.lockbox code.em{font-size:14px;font-weight:400}
 .card.parked .text{color:var(--muted)}
 </style>
 </head>
@@ -267,6 +268,7 @@ function openSheet(a) {
     lb.appendChild(el('b', '', '📦 Готово до видачі' + (a.locker.by ? ' — забрати до ' + a.locker.by : '')));
     if (a.locker.code) { const c = el('div', ''); c.appendChild(document.createTextNode('🔑 ')); c.appendChild(el('code', '', a.locker.code)); lb.appendChild(c); }
     if (a.locker.place) lb.appendChild(el('div', '', '📍 ' + a.locker.place));
+    if (a.locker.email) { const e = el('div', ''); e.appendChild(document.createTextNode('📧 ')); e.appendChild(el('code', 'em', a.locker.email)); lb.appendChild(e); }
     p.appendChild(lb);
   }
   const add = (label, action, sec) => {
