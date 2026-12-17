@@ -70,6 +70,16 @@ main{padding:0 12px 40px}
 .stat b{display:block;font-size:24px}
 .stat span{font-size:12px;color:var(--muted)}
 .stat.wide{grid-column:1 / -1}
+.mrow{display:flex;justify-content:space-between;gap:8px;font-size:13px;padding:5px 0;border-top:1px solid rgba(127,127,127,.15)}
+.mrow:first-of-type{border-top:0}
+.mrow small{color:var(--muted)}
+.stat .mrow b{font-size:14px;display:inline;white-space:nowrap;font-weight:600}
+.mrow span{flex:1;min-width:0}
+.mbars span{font-size:10px!important}
+.pos{color:var(--green)}.neg{color:var(--red)}
+.mbars{display:flex;align-items:flex-end;gap:6px;height:90px;margin:8px 0 4px}
+.mbars div{flex:1;display:flex;flex-direction:column;align-items:center;justify-content:flex-end;height:100%;font-size:10px;color:var(--muted)}
+.mbars i{display:block;width:100%;border-radius:4px 4px 0 0;min-height:2px}
 .bar{display:flex;align-items:center;gap:8px;margin:6px 0;font-size:13px}
 .bar i{display:block;height:8px;border-radius:4px;background:var(--accent)}
 .bar em{font-style:normal;color:var(--muted);min-width:46px}
@@ -125,6 +135,7 @@ const TILES = [
   { id: 'ok', label: '✅ Успішні', f: a => a.result === 'ok' },
   { id: 'fail', label: '❌ Неусп.', f: a => a.result === 'fail' },
   { id: 'stats', label: 'Стата', f: () => false },
+  { id: 'money', label: 'Гроші', f: () => false },
 ];
 let data = null, filter = null, openN = null;
 
@@ -171,7 +182,7 @@ function render() {
   TILES.forEach(t => {
     const c = accs.filter(t.f).length;
     const d = el('div', 'tile' + (filter === t.id ? ' on' : '') + (t.hot && c ? ' hot' : ''));
-    d.appendChild(el('b', '', t.id === 'stats' ? '📈' : String(c)));
+    d.appendChild(el('b', '', t.id === 'stats' ? '📈' : t.id === 'money' ? '💰' : String(c)));
     d.appendChild(el('span', '', t.label));
     d.onclick = () => { filter = t.id; document.getElementById('q').value = ''; render(); };
     tiles.appendChild(d);
@@ -179,6 +190,7 @@ function render() {
 
   const q = document.getElementById('q').value.trim().replace('№', '');
   if (filter === 'stats' && !q) { renderStats(); return; }
+  if (filter === 'money' && !q) { renderMoney(); return; }
   let list;
   if (q) {
     list = accs.filter(a => String(a.n).indexOf(q) === 0 || String(a.no) === q);
@@ -252,6 +264,36 @@ function renderStats() {
     st.insertBefore(r, st.lastChild);
   });
   if (s.verif || s.parked) card((s.verif || 0) + ' / ' + (s.parked || 0), '🔎 веріф / ⏸ відкладені', true);
+  box.appendChild(g);
+}
+
+const E = x => { const v = Math.abs(Math.round((x || 0) * 100) / 100); const t = v.toFixed(2).replace(/\.00$/, '').replace(/\B(?=(\d{3})+(?!\d))/g, ' '); return (x < 0 ? '−' : '') + '€' + t; };
+function renderMoney() {
+  const f = data.fin;
+  const box = document.getElementById('list');
+  box.innerHTML = '';
+  if (!f) { box.appendChild(el('div', 'empty', 'Фінанси ще не налаштовані. Напиши боту: баланс 3765€')); return; }
+  const g = el('div', 'stats');
+  const card = (val, label, wide, cls) => { const c = el('div', 'stat' + (wide ? ' wide' : '')); const b = el('b', cls || '', val); c.appendChild(b); c.appendChild(el('span', '', label)); g.appendChild(c); return c; };
+  card(E(f.bal), 'баланс', true);
+  card(E(f.profit), 'профіт за ' + f.month, false, f.profit >= 0 ? 'pos' : 'neg');
+  card(E(f.inc) + ' / ' + E(f.exp), 'надходження / трати');
+  const pin = f.plans.filter(p => p.d === 'in').reduce((s, p) => s + p.e, 0), pout = f.plans.filter(p => p.d === 'out').reduce((s, p) => s + p.e, 0);
+  card(E(pin), '⏳ очікую');
+  card(E(pout), '💸 борги');
+  card(E(f.bal + pin - pout), 'після виплат і боргів', true);
+  if (f.canAccs !== null) card('~' + f.canAccs, 'акків ще вистачить (собівартість ~' + E(f.cost) + ')', true);
+  // профіт по місяцях
+  const mc = card('', 'профіт по місяцях', true); mc.removeChild(mc.firstChild);
+  const bars = el('div', 'mbars'); const mx = Math.max(1, ...f.months.map(m => Math.abs(m.profit)));
+  f.months.forEach(m => { const d = el('div'); d.appendChild(el('span', '', m.profit ? E(m.profit).replace('.00', '') : '')); const i = el('i'); i.style.height = Math.max(2, Math.round(Math.abs(m.profit) / mx * 60)) + 'px'; i.style.background = m.profit >= 0 ? 'var(--green)' : 'var(--red)'; d.appendChild(i); d.appendChild(el('span', '', m.name)); bars.appendChild(d); });
+  mc.insertBefore(bars, mc.lastChild);
+  const list = (title, rowsArr) => { const c = card('', title, true); c.removeChild(c.firstChild); rowsArr.forEach(r => c.insertBefore(r, c.lastChild)); if (!rowsArr.length) c.insertBefore(el('div', 'mrow', '—'), c.lastChild); };
+  const row = (l, r, cls) => { const d = el('div', 'mrow'); d.appendChild(el('span', '', l)); d.appendChild(el('b', cls || '', r)); return d; };
+  list('трати за ' + f.month + ' по категоріях', f.expCat.map(c => row(c[0], E(c[1]))));
+  list('борги й очікувані', f.plans.map(p => row((p.d === 'out' ? '💸 ' : '⏳ ') + (p.m || '') + (p.due ? ' · ' + p.due : '') + (p.n ? ' · акк ' + p.n : ''), E(p.e), p.d === 'out' ? 'neg' : 'pos')));
+  list('останні записи', f.last.map(t => row(t.d + ' ' + t.k + (t.n ? ' · ' + t.n : '') + (t.m ? ' — ' + t.m : ''), (t.s > 0 ? '+' : '−') + E(t.e) + (t.orig || ''), t.s > 0 ? 'pos' : '')));
+  list('по акках (весь час): вклав / отримав / профіт', f.accs.map(r => row('акк ' + r.n + ' · ' + E(r.spent) + ' / ' + E(r.earned), E(r.profit), r.profit >= 0 ? 'pos' : 'neg')));
   box.appendChild(g);
 }
 
